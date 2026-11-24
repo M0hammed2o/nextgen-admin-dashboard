@@ -20,6 +20,16 @@ import AdminUsersPage from "./pages/AdminUsersPage";
 import AiEmailsPage from "./pages/AiEmailsPage";
 import AiEmailLeadsPage from "./pages/AiEmailLeadsPage";
 import AiEmailLeadDetailPage from "./pages/AiEmailLeadDetailPage";
+import SalesAssistantDashboardPage from "./pages/SalesAssistantDashboardPage";
+import SalesAssistantLeadsPage from "./pages/SalesAssistantLeadsPage";
+import SalesAssistantLeadDetailPage from "./pages/SalesAssistantLeadDetailPage";
+import SalesAssistantCampaignsPage from "./pages/SalesAssistantCampaignsPage";
+import SalesAssistantCampaignDetailPage from "./pages/SalesAssistantCampaignDetailPage";
+import SalesAssistantCallsPage from "./pages/SalesAssistantCallsPage";
+import SalesAssistantCallDetailPage from "./pages/SalesAssistantCallDetailPage";
+import SalesAssistantAppointmentsPage from "./pages/SalesAssistantAppointmentsPage";
+import SalesAssistantCompliancePage from "./pages/SalesAssistantCompliancePage";
+import SalesAssistantKnowledgePage from "./pages/SalesAssistantKnowledgePage";
 import UsagePage from "./pages/UsagePage";
 import AuditPage from "./pages/AuditPage";
 import NotFound from "./pages/NotFound";
@@ -54,6 +64,16 @@ const App = () => (
             <Route path="/ai-emails" element={<RoleRoute roles={["SUPER_ADMIN"]}><AiEmailsPage /></RoleRoute>} />
             <Route path="/ai-emails/leads" element={<RoleRoute roles={["SUPER_ADMIN"]}><AiEmailLeadsPage /></RoleRoute>} />
             <Route path="/ai-emails/leads/:id" element={<RoleRoute roles={["SUPER_ADMIN"]}><AiEmailLeadDetailPage /></RoleRoute>} />
+            <Route path="/sales-assistant" element={<RoleRoute roles={["SUPER_ADMIN"]}><SalesAssistantDashboardPage /></RoleRoute>} />
+            <Route path="/sales-assistant/leads" element={<RoleRoute roles={["SUPER_ADMIN"]}><SalesAssistantLeadsPage /></RoleRoute>} />
+            <Route path="/sales-assistant/leads/:id" element={<RoleRoute roles={["SUPER_ADMIN"]}><SalesAssistantLeadDetailPage /></RoleRoute>} />
+            <Route path="/sales-assistant/campaigns" element={<RoleRoute roles={["SUPER_ADMIN"]}><SalesAssistantCampaignsPage /></RoleRoute>} />
+            <Route path="/sales-assistant/campaigns/:id" element={<RoleRoute roles={["SUPER_ADMIN"]}><SalesAssistantCampaignDetailPage /></RoleRoute>} />
+            <Route path="/sales-assistant/calls" element={<RoleRoute roles={["SUPER_ADMIN"]}><SalesAssistantCallsPage /></RoleRoute>} />
+            <Route path="/sales-assistant/calls/:id" element={<RoleRoute roles={["SUPER_ADMIN"]}><SalesAssistantCallDetailPage /></RoleRoute>} />
+            <Route path="/sales-assistant/appointments" element={<RoleRoute roles={["SUPER_ADMIN"]}><SalesAssistantAppointmentsPage /></RoleRoute>} />
+            <Route path="/sales-assistant/compliance" element={<RoleRoute roles={["SUPER_ADMIN"]}><SalesAssistantCompliancePage /></RoleRoute>} />
+            <Route path="/sales-assistant/knowledge" element={<RoleRoute roles={["SUPER_ADMIN"]}><SalesAssistantKnowledgePage /></RoleRoute>} />
             <Route path="/usage" element={<RoleRoute roles={["SUPER_ADMIN"]}><UsagePage /></RoleRoute>} />
             <Route path="/audit" element={<RoleRoute roles={["SUPER_ADMIN"]}><AuditPage /></RoleRoute>} />
           </Route>
