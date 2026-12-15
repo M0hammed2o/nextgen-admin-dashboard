@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Building2, Mail, BarChart3, ScrollText, ExternalLink,
-  ClipboardCheck, ShieldCheck, DollarSign, type LucideIcon,
+  ClipboardCheck, ShieldCheck, DollarSign, Bot, type LucideIcon,
 } from "lucide-react";
 import type { AdminRole } from "@/types/auth";
 
@@ -10,6 +10,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** Roles allowed to see this item. Omitted = visible to every admin role. */
   roles?: AdminRole[];
+  /** Sub-links, shown under the item while its section is open. */
+  children?: { title: string; path: string; end?: boolean }[];
 }
 
 // Single source of truth for the primary nav, used by BOTH the desktop
@@ -35,6 +37,26 @@ export const NAV_ITEMS: NavItem[] = [
   { title: "Businesses", path: "/businesses", icon: Building2, roles: ["SUPER_ADMIN"] },
   { title: "Onboarding", path: "/onboarding", icon: ClipboardCheck },
   { title: "AI Emails", path: "/ai-emails", icon: Mail, roles: ["SUPER_ADMIN"] },
+  {
+    title: "AI Sales (Mia)", path: "/sales-assistant", icon: Bot, roles: ["SUPER_ADMIN"],
+    children: [
+      { title: "Dashboard", path: "/sales-assistant", end: true },
+      { title: "Mia overview", path: "/sales-assistant/mia", end: true },
+      { title: "Research", path: "/sales-assistant/mia/research" },
+      { title: "Leads", path: "/sales-assistant/leads" },
+      { title: "Conversations", path: "/sales-assistant/mia/inbox" },
+      { title: "Drafts & follow-ups", path: "/sales-assistant/mia/drafts" },
+      { title: "E-mail campaigns", path: "/sales-assistant/mia/email-campaigns" },
+      { title: "Consultations", path: "/sales-assistant/mia/consultations" },
+      { title: "Meetings", path: "/sales-assistant/appointments" },
+      { title: "Consent, suppression & audit", path: "/sales-assistant/compliance" },
+      { title: "Autonomy & controls", path: "/sales-assistant/mia/controls" },
+      { title: "Costs, failures & activity", path: "/sales-assistant/mia/operations" },
+      { title: "Call campaigns", path: "/sales-assistant/campaigns" },
+      { title: "Calls", path: "/sales-assistant/calls" },
+      { title: "Knowledge base", path: "/sales-assistant/knowledge" },
+    ],
+  },
   { title: "Usage", path: "/usage", icon: BarChart3, roles: ["SUPER_ADMIN"] },
   { title: "Audit Log", path: "/audit", icon: ScrollText, roles: ["SUPER_ADMIN"] },
   { title: "Admin Users", path: "/admin-users", icon: ShieldCheck, roles: ["SUPER_ADMIN"] },
@@ -70,6 +92,21 @@ export const PAGE_TITLES: Record<string, string> = {
   "/onboarding": "Onboarding",
   "/ai-emails": "AI Emails",
   "/ai-emails/leads": "Leads",
+  "/sales-assistant": "AI Sales (Mia)",
+  "/sales-assistant/mia": "Mia overview",
+  "/sales-assistant/mia/research": "Mia: Research",
+  "/sales-assistant/mia/inbox": "Mia: Conversations",
+  "/sales-assistant/mia/drafts": "Mia: Drafts & follow-ups",
+  "/sales-assistant/mia/email-campaigns": "Mia: E-mail campaigns",
+  "/sales-assistant/mia/consultations": "Mia: Consultations",
+  "/sales-assistant/mia/controls": "Mia: Autonomy & controls",
+  "/sales-assistant/mia/operations": "Mia: Costs, failures & activity",
+  "/sales-assistant/leads": "AI Sales: Leads",
+  "/sales-assistant/campaigns": "AI Sales: Campaigns",
+  "/sales-assistant/calls": "AI Sales: Calls",
+  "/sales-assistant/appointments": "AI Sales: Appointments",
+  "/sales-assistant/compliance": "AI Sales: Consent, suppression & audit",
+  "/sales-assistant/knowledge": "AI Sales: Knowledge base",
   "/usage": "Usage Analytics",
   "/audit": "Audit Log",
   "/admin-users": "Admin Users",
@@ -84,6 +121,11 @@ const PAGE_TITLE_PREFIXES: ReadonlyArray<readonly [string, string]> = [
   ["/onboarding/", "Onboarding Workspace"],
   ["/sales/clients/", "Client"],
   ["/ai-emails/leads/", "Lead"],
+  ["/sales-assistant/mia/inbox/", "Mia: Conversation"],
+  ["/sales-assistant/mia/email-campaigns/", "Mia: E-mail campaign"],
+  ["/sales-assistant/leads/", "AI Sales: Lead"],
+  ["/sales-assistant/campaigns/", "AI Sales: Campaign"],
+  ["/sales-assistant/calls/", "AI Sales: Call"],
 ];
 
 /**
