@@ -238,6 +238,8 @@ export interface SalesCampaign {
   paused_reason: string | null;
   created_at: string | null;
   lead_counts: Record<string, number>;
+  /** "EMAIL" for Mia e-mail campaigns (managed under /sales-assistant/mia/email-campaigns); absent or other for call campaigns. */
+  channel?: string | null;
 }
 
 export interface CampaignLeadRow {

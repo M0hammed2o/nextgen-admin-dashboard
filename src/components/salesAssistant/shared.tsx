@@ -61,11 +61,19 @@ export function EmptyBlock({ title, hint }: { title: string; hint?: string }) {
 
 export const SALES_ASSISTANT_TABS = [
   { to: "/sales-assistant", label: "Dashboard", end: true },
+  { to: "/sales-assistant/mia", label: "Mia overview", end: true },
+  { to: "/sales-assistant/mia/research", label: "Research" },
   { to: "/sales-assistant/leads", label: "Leads" },
-  { to: "/sales-assistant/campaigns", label: "Campaigns" },
+  { to: "/sales-assistant/mia/inbox", label: "Conversations" },
+  { to: "/sales-assistant/mia/drafts", label: "Drafts & follow-ups" },
+  { to: "/sales-assistant/mia/email-campaigns", label: "E-mail campaigns" },
+  { to: "/sales-assistant/mia/consultations", label: "Consultations" },
+  { to: "/sales-assistant/appointments", label: "Meetings" },
+  { to: "/sales-assistant/compliance", label: "Consent, suppression & audit" },
+  { to: "/sales-assistant/mia/controls", label: "Autonomy & controls" },
+  { to: "/sales-assistant/mia/operations", label: "Costs, failures & activity" },
+  { to: "/sales-assistant/campaigns", label: "Call campaigns" },
   { to: "/sales-assistant/calls", label: "Calls" },
-  { to: "/sales-assistant/appointments", label: "Appointments" },
-  { to: "/sales-assistant/compliance", label: "Compliance & settings" },
   { to: "/sales-assistant/knowledge", label: "Knowledge base" },
 ];
 

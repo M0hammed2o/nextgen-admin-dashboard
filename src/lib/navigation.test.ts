@@ -57,6 +57,10 @@ const ROUTES: Array<[string, string]> = [
   ["/ai-emails", "AI Emails"],
   ["/ai-emails/leads", "Leads"],
   ["/ai-emails/leads/abc-123", "Lead"],
+  ["/sales-assistant/mia", "Mia overview"],
+  ["/sales-assistant/mia/research", "Mia: Research"],
+  ["/sales-assistant/mia/inbox/abc", "Mia: Conversation"],
+  ["/sales-assistant/mia/email-campaigns/abc", "Mia: E-mail campaign"],
   ["/usage", "Usage Analytics"],
   ["/audit", "Audit Log"],
 ];

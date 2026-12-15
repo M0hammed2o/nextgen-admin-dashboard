@@ -83,7 +83,9 @@ function NewCampaignDialog({ open, onOpenChange, onCreated }: {
 export default function SalesAssistantCampaignsPage() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const { data, loading, error, reload } = useLoad(() => salesAssistantApi.listCampaigns(), []);
+  // The shared list endpoint also returns Mia's e-mail campaigns; those have their own pages.
+  const { data, loading, error, reload } = useLoad(
+    async () => { const r = await salesAssistantApi.listCampaigns(); return { ...r, data: r.data.filter((c) => c.channel !== "EMAIL") }; }, []);
 
   return (
     <SalesAssistantShell
