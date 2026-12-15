@@ -39,21 +39,20 @@ export default function MiaConsultationsPage() {
       {data && data.data.length > 0 && (
         <div className="rounded-xl border overflow-x-auto">
           <table className="w-full text-sm" data-testid="mia-consult-table">
-            <thead className="bg-muted/50 text-left text-xs"><tr><th className="p-3">Status</th><th className="p-3">Proposed times</th><th className="p-3">Confirmed start</th><th className="p-3">Conversation</th><th className="p-3" /></tr></thead>
+            <thead className="bg-muted/50 text-left text-xs"><tr><th className="p-3">Status</th><th className="p-3">Proposed times</th><th className="p-3">Confirmed start</th><th className="p-3">Conversation</th></tr></thead>
             <tbody>{data.data.map((c) => {
               const open = c.status === "REQUESTED" || c.status === "SLOTS_PROPOSED";
               return (
                 <tr key={c.id} className="border-t align-top" data-testid="mia-consult-row">
-                  <td className="p-3"><StatusPill value={c.status} /></td>
-                  <td className="p-3">{toLines(c.proposed_slots).map((l) => <div key={l}>{/^\d{4}-\d{2}-\d{2}T/.test(l) ? formatSast(l) : l}</div>)}{c.proposed_slots.length === 0 && "-"}</td>
-                  <td className="p-3">{formatSast(c.confirmed_start_at)}</td>
-                  <td className="p-3"><Link className="underline" to={`/sales-assistant/mia/inbox/${c.thread_id}`}>Open</Link></td>
-                  <td className="p-3 text-right whitespace-nowrap space-x-2">
+                  <td className="p-3 space-y-2"><div><StatusPill value={c.status} /></div><div className="flex flex-wrap gap-2">
                     {open && <Button size="sm" data-testid="mia-consult-confirm" onClick={() => { setStart(""); setNote(""); setFormat("VIDEO"); setCustomerOk(false); setCalendarOk(false); setConfirmFor(c); }}>Confirm</Button>}
                     {c.status === "CONFIRMED" && <Button size="sm" variant="outline" data-testid="mia-consult-reschedule" onClick={() => { setStart(""); setCustomerOk(false); setMoveFor(c); }}>Reschedule</Button>}
                     {open && <Button size="sm" variant="outline" data-testid="mia-consult-decline" onClick={() => setDeclineFor(c)}>Decline</Button>}
                     {(open || c.status === "CONFIRMED") && <Button size="sm" variant="outline" data-testid="mia-consult-cancel" onClick={() => setCancelFor(c)}>Cancel</Button>}
-                  </td>
+                  </div></td>
+                  <td className="p-3">{toLines(c.proposed_slots).map((l) => <div key={l}>{/^\d{4}-\d{2}-\d{2}T/.test(l) ? formatSast(l) : l}</div>)}{c.proposed_slots.length === 0 && "-"}</td>
+                  <td className="p-3">{formatSast(c.confirmed_start_at)}</td>
+                  <td className="p-3"><Link className="underline" to={`/sales-assistant/mia/inbox/${c.thread_id}`}>Open</Link></td>
                 </tr>
               );
             })}</tbody>

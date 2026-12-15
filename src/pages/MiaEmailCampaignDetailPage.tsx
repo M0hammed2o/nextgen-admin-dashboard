@@ -75,7 +75,7 @@ export default function MiaEmailCampaignDetailPage() {
           >
             <dl className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <KeyValue label="Status"><StatusPill value={c.status} /></KeyValue>
-              <KeyValue label="Mode"><Pill tone="info" data-testid="mia-ec-mode">{c.mode}</Pill></KeyValue>
+              <KeyValue label="Mode"><Pill tone={c.mode === "LIVE" ? "warn" : "info"} data-testid="mia-ec-mode">{c.mode}</Pill></KeyValue>
               <KeyValue label="Live sending">
                 <span data-testid="mia-ec-live-state">{c.live_authorised_at
                   ? <>Authorised {formatSast(c.live_authorised_at)} by admin {c.live_authorised_by_admin_user_id ?? "-"}<div className="font-mono text-xs text-muted-foreground break-all" title="Fingerprint of the exact copy that was authorised">copy {c.live_copy_sha256 ?? "-"}</div></>
