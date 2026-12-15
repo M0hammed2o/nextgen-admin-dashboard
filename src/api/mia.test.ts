@@ -70,6 +70,26 @@ describe("miaApi paths and payloads", () => {
     expect(apiClient.post).toHaveBeenLastCalledWith(`${MAIL_BASE}/consultations/x1/decline`);
   });
 
+  it("consultations: confirm/reschedule/cancel send the new flags, format and reason", async () => {
+    await miaApi.confirmConsultation("x1", "2026-12-20T10:00:00+02:00", undefined, { customerConfirmed: true, ownCalendarChecked: true, meetingFormat: "IN_PERSON" });
+    expect(apiClient.post).toHaveBeenLastCalledWith(`${MAIL_BASE}/consultations/x1/confirm`, {
+      start_at: "2026-12-20T10:00:00+02:00", customer_confirmed: true, own_calendar_checked: true, meeting_format: "IN_PERSON",
+    });
+    await miaApi.rescheduleConsultation("x1", "2026-12-21T09:00:00+02:00", true);
+    expect(apiClient.post).toHaveBeenLastCalledWith(`${MAIL_BASE}/consultations/x1/reschedule`, { start_at: "2026-12-21T09:00:00+02:00", customer_confirmed: true });
+    await miaApi.cancelConsultation("x1", "customer unwell");
+    expect(apiClient.post).toHaveBeenLastCalledWith(`${MAIL_BASE}/consultations/x1/cancel`, { reason: "customer unwell" });
+    await miaApi.cancelConsultation("x1");
+    expect(apiClient.post).toHaveBeenLastCalledWith(`${MAIL_BASE}/consultations/x1/cancel`);
+  });
+
+  it("campaign live authorisation uses the mia campaign routes", async () => {
+    await miaApi.authoriseCampaignLive("k1");
+    expect(apiClient.post).toHaveBeenLastCalledWith(`${MIA_BASE}/campaigns/k1/authorise-live`, {});
+    await miaApi.revokeCampaignLive("k1");
+    expect(apiClient.post).toHaveBeenLastCalledWith(`${MIA_BASE}/campaigns/k1/revoke-live`, {});
+  });
+
   it("performance period and audit prefix are query params", async () => {
     await miaApi.getPerformance("month");
     expect(apiClient.get).toHaveBeenLastCalledWith(`${MIA_BASE}/performance?period=month`);

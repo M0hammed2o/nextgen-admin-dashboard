@@ -23,6 +23,7 @@ export default function MiaEmailCampaignDetailPage() {
   const { data, loading, error, reload } = useLoad(() => miaApi.getEmailCampaign(id), [id]);
   const [action, setAction] = useState<Action | null>(null);
   const [runOpen, setRunOpen] = useState(false);
+  const [liveOpen, setLiveOpen] = useState(false); const [revokeOpen, setRevokeOpen] = useState(false);
   const [preview, setPreview] = useState<CampaignPreview | null>(null);
   const [previewErr, setPreviewErr] = useState(""); const [previewBusy, setPreviewBusy] = useState(false);
   const [audience, setAudience] = useState<AudienceRow[] | null>(null);
@@ -52,7 +53,9 @@ export default function MiaEmailCampaignDetailPage() {
 
   return (
     <SalesAssistantShell actions={<Link className="text-sm underline" to="/sales-assistant/mia/email-campaigns">Back to e-mail campaigns</Link>}>
-      <SimulationEmailBanner />
+      {c?.mode === "LIVE"
+        ? <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900" data-testid="mia-live-banner" role="note"><span className="font-semibold">LIVE AUTHORISED.</span> This campaign's exact copy is authorised for real sending. Every e-mail still passes a final check before it is sent; revoke the authorisation to go back to simulation.</div>
+        : <SimulationEmailBanner />}
       {loading && !data && <LoadingBlock />}
       {error && <ErrorBlock message={error} onRetry={reload} />}
       {c && r && (
@@ -64,6 +67,8 @@ export default function MiaEmailCampaignDetailPage() {
                 {(c.status === "DRAFT" || c.status === "PAUSED") && <Button size="sm" data-testid="mia-ec-start" onClick={() => setAction(c.status === "PAUSED" ? "resume" : "start")}>{c.status === "PAUSED" ? "Resume" : "Start"}</Button>}
                 {c.status === "ACTIVE" && <Button size="sm" variant="outline" data-testid="mia-ec-pause" onClick={() => setAction("pause")}>Pause</Button>}
                 {c.status === "ACTIVE" && <Button size="sm" variant="outline" data-testid="mia-ec-run" onClick={() => setRunOpen(true)}>Queue due e-mails now</Button>}
+                {c.live_authorised_at ? <Button size="sm" variant="outline" data-testid="mia-ec-revoke-live" onClick={() => setRevokeOpen(true)}>Revoke live authorisation</Button>
+                  : (c.status === "DRAFT" || c.status === "PAUSED") && <Button size="sm" variant="outline" data-testid="mia-ec-authorise-live" onClick={() => setLiveOpen(true)}>Authorise live sending</Button>}
                 {["DRAFT", "ACTIVE", "PAUSED"].includes(c.status) && <Button size="sm" variant="destructive" data-testid="mia-ec-cancel" onClick={() => setAction("cancel")}>Cancel</Button>}
               </div>
             )}
@@ -71,6 +76,11 @@ export default function MiaEmailCampaignDetailPage() {
             <dl className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <KeyValue label="Status"><StatusPill value={c.status} /></KeyValue>
               <KeyValue label="Mode"><Pill tone="info" data-testid="mia-ec-mode">{c.mode}</Pill></KeyValue>
+              <KeyValue label="Live sending">
+                <span data-testid="mia-ec-live-state">{c.live_authorised_at
+                  ? <>Authorised {formatSast(c.live_authorised_at)} by admin {c.live_authorised_by_admin_user_id ?? "-"}<div className="font-mono text-xs text-muted-foreground break-all" title="Fingerprint of the exact copy that was authorised">copy {c.live_copy_sha256 ?? "-"}</div></>
+                  : "Not authorised (simulation only)"}</span>
+              </KeyValue>
               <KeyValue label="Sector">{sectorLabel(c.sector)}</KeyValue>
               <KeyValue label="Created">{formatSast(c.created_at)}</KeyValue>
               <KeyValue label="Follow-ups">{c.max_follow_ups}, every {c.follow_up_days} days</KeyValue>
@@ -163,6 +173,16 @@ export default function MiaEmailCampaignDetailPage() {
               onConfirm={async (reason) => { await miaApi.campaignAction(id, action, reason || undefined); toast.success("Campaign updated"); reload(); }}
             />
           )}
+          <ActionDialog
+            open={liveOpen} onOpenChange={setLiveOpen} testId="mia-ec-live-dialog" title="Authorise live sending?" confirmLabel="Authorise live sending"
+            description="This records your authorisation of this campaign's exact copy for real sending. The backend refuses it unless the MIA_CAMPAIGNS_LIVE and MIA_EMAIL_LIVE flags are switched on for this deployment (they are currently off). Even when authorised, every e-mail still passes a final check immediately before it is sent."
+            onConfirm={async () => { try { await miaApi.authoriseCampaignLive(id); } catch (e) { toast.error(errorMessage(e, "Could not authorise live sending")); throw e; } toast.success("Live sending authorised for this copy"); reload(); }}
+          />
+          <ActionDialog
+            open={revokeOpen} onOpenChange={setRevokeOpen} testId="mia-ec-revoke-dialog" title="Revoke live authorisation?" confirmLabel="Revoke" destructive
+            description="The campaign goes back to SIMULATION. Real leads already added are skipped and queued live e-mails are cancelled at their final check."
+            onConfirm={async () => { try { await miaApi.revokeCampaignLive(id); } catch (e) { toast.error(errorMessage(e, "Could not revoke")); throw e; } toast.success("Live authorisation revoked"); reload(); }}
+          />
           <ActionDialog
             open={runOpen} onOpenChange={setRunOpen} testId="mia-ec-run-dialog" title="Queue due e-mails now?" confirmLabel="Queue"
             description="Queues the simulated e-mails that are due, within business hours and the daily caps. Nothing is delivered to a real person."

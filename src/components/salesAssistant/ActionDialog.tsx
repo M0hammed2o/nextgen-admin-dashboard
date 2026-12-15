@@ -14,6 +14,8 @@ interface ActionDialogProps {
   reasonRequired?: boolean;
   confirmLabel: string;
   destructive?: boolean;
+  /** Keeps the confirm button disabled (e.g. until required tick-boxes are ticked). */
+  confirmDisabled?: boolean;
   /** Extra form controls rendered above the reason box. */
   children?: ReactNode;
   onConfirm: (reason: string) => Promise<unknown>;
@@ -22,7 +24,7 @@ interface ActionDialogProps {
 
 /** One confirm dialog for every "are you sure" action (reason optional/required, shows the server's error). */
 export function ActionDialog({
-  open, onOpenChange, title, description, reasonLabel, reasonRequired, confirmLabel, destructive, children, onConfirm, testId,
+  open, onOpenChange, title, description, reasonLabel, reasonRequired, confirmLabel, destructive, confirmDisabled, children, onConfirm, testId,
 }: ActionDialogProps) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -61,7 +63,7 @@ export function ActionDialog({
         {error && <p role="alert" className="text-sm text-destructive" data-testid={`${testId}-error`}>{error}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={() => close(false)}>Cancel</Button>
-          <Button variant={destructive ? "destructive" : "default"} data-testid={`${testId}-confirm`} disabled={busy} onClick={confirm}>
+          <Button variant={destructive ? "destructive" : "default"} data-testid={`${testId}-confirm`} disabled={busy || !!confirmDisabled} onClick={confirm}>
             {busy ? "Working..." : confirmLabel}
           </Button>
         </DialogFooter>

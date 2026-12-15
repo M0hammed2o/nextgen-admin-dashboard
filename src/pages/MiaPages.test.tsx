@@ -6,8 +6,10 @@ import MiaThreadPage from "./MiaThreadPage";
 import MiaResearchPage from "./MiaResearchPage";
 import MiaEmailCampaignDetailPage from "./MiaEmailCampaignDetailPage";
 import MiaOverviewPage from "./MiaOverviewPage";
+import MiaConsultationsPage from "./MiaConsultationsPage";
 import { miaApi } from "@/api/mia";
 import { salesAssistantApi } from "@/api/salesAssistant";
+import { toast } from "sonner";
 import type { MiaControls, MailThreadDetail, ResearchCompany } from "@/types/mia";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
@@ -17,7 +19,8 @@ vi.mock("@/api/mia", () => ({
     cancelDraft: vi.fn(), setThreadStatus: vi.fn(), listCompanies: vi.fn(), getCompany: vi.fn(), listRuns: vi.fn(),
     promoteCompany: vi.fn(), rejectCompany: vi.fn(), getEmailCampaign: vi.fn(), getAudience: vi.fn(), previewCampaign: vi.fn(),
     addCampaignLeads: vi.fn(), campaignAction: vi.fn(), runEmailCampaign: vi.fn(), getPerformance: vi.fn(), getMailStatus: vi.fn(),
-    getDailySummary: vi.fn(),
+    getDailySummary: vi.fn(), listConsultations: vi.fn(), confirmConsultation: vi.fn(), rescheduleConsultation: vi.fn(),
+    declineConsultation: vi.fn(), cancelConsultation: vi.fn(), authoriseCampaignLive: vi.fn(), revokeCampaignLive: vi.fn(),
   },
 }));
 vi.mock("@/api/salesAssistant", () => ({ salesAssistantApi: { getSettings: vi.fn(), setEmergencyStop: vi.fn() } }));
@@ -167,6 +170,17 @@ describe("MiaResearchPage", () => {
     expect(within(sources[1]).queryByRole("link")).toBeNull();
   });
 
+  it("shows Discovery: on/off next to the research status", async () => {
+    vi.mocked(miaApi.listCompanies).mockResolvedValue({ data: [], total: 0 });
+    vi.mocked(miaApi.listRuns).mockResolvedValue({ data: [], budget: { monthly_requests: 5, used_this_month: 1, per_run: 2 }, live: true, discovery: true });
+    const { unmount } = at("/", <MiaResearchPage />, "/");
+    await waitFor(() => expect(screen.getByTestId("mia-runs-discovery")).toHaveTextContent("Discovery: on"));
+    unmount();
+    vi.mocked(miaApi.listRuns).mockResolvedValue({ data: [], budget: { monthly_requests: 5, used_this_month: 1, per_run: 2 }, live: false, discovery: false });
+    at("/", <MiaResearchPage />, "/");
+    await waitFor(() => expect(screen.getByTestId("mia-runs-discovery")).toHaveTextContent("Discovery: off"));
+  });
+
   it("shows the empty state and an error state", async () => {
     vi.mocked(miaApi.listRuns).mockResolvedValue({ data: [], budget: { monthly_requests: 0, used_this_month: 0, per_run: 0 }, live: false });
     vi.mocked(miaApi.listCompanies).mockResolvedValueOnce({ data: [], total: 0 });
@@ -217,5 +231,123 @@ describe("MiaEmailCampaignDetailPage", () => {
     expect(miaApi.campaignAction).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("mia-ec-action-dialog-confirm"));
     await waitFor(() => expect(miaApi.campaignAction).toHaveBeenCalledWith("k1", "start", undefined));
+  });
+});
+
+describe("MiaEmailCampaignDetailPage live authorisation", () => {
+  const base = { id: "k1", name: "Builders pilot", channel: "EMAIL", sector: "CONSTRUCTION", mode: "SIMULATION", status: "DRAFT", subject: null, intro: null, audience: { synthetic_only: true }, max_follow_ups: 1, follow_up_days: 5, daily_send_cap: 25, paused_reason: null, created_at: "2026-12-15T07:00:00+00:00" };
+  const report = { leads: {}, emails: {}, sent: 0, replies: 0, unsubscribes: 0, bounces: 0, reply_rate: 0, simulated: true };
+
+  it("authorise opens an explanatory dialog, calls the endpoint, and shows the backend refusal", async () => {
+    vi.mocked(miaApi.getEmailCampaign).mockResolvedValue({ campaign: base, report, leads: [] } as never);
+    vi.mocked(miaApi.authoriseCampaignLive).mockRejectedValueOnce(new Error("Live campaigns are switched off for this deployment (MIA_CAMPAIGNS_LIVE)"));
+    at("/c/k1", <MiaEmailCampaignDetailPage />, "/c/:id");
+    await waitFor(() => screen.getByTestId("mia-ec-authorise-live"));
+    expect(screen.getByTestId("mia-ec-live-state")).toHaveTextContent("Not authorised");
+    fireEvent.click(screen.getByTestId("mia-ec-authorise-live"));
+    expect(miaApi.authoriseCampaignLive).not.toHaveBeenCalled();
+    expect(screen.getByTestId("mia-ec-live-dialog")).toHaveTextContent(/MIA_CAMPAIGNS_LIVE and MIA_EMAIL_LIVE/);
+    expect(screen.getByTestId("mia-ec-live-dialog")).toHaveTextContent(/final check/);
+    fireEvent.click(screen.getByTestId("mia-ec-live-dialog-confirm"));
+    await waitFor(() => expect(miaApi.authoriseCampaignLive).toHaveBeenCalledWith("k1"));
+    await waitFor(() => expect(screen.getByTestId("mia-ec-live-dialog-error")).toHaveTextContent("MIA_CAMPAIGNS_LIVE"));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("MIA_CAMPAIGNS_LIVE"));
+  });
+
+  it("an authorised campaign shows who/when/fingerprint and offers revoke, which calls the endpoint", async () => {
+    vi.mocked(miaApi.getEmailCampaign).mockResolvedValue({ campaign: { ...base, mode: "LIVE", live_authorised_by_admin_user_id: "u-77", live_authorised_at: "2026-12-15T08:00:00+00:00", live_copy_sha256: "abc123def" }, report, leads: [] } as never);
+    vi.mocked(miaApi.revokeCampaignLive).mockResolvedValue({} as never);
+    at("/c/k1", <MiaEmailCampaignDetailPage />, "/c/:id");
+    await waitFor(() => screen.getByTestId("mia-ec-revoke-live"));
+    expect(screen.getByTestId("mia-ec-live-state")).toHaveTextContent(/Authorised.*u-77.*abc123def/);
+    expect(screen.getByTestId("mia-live-banner")).toBeInTheDocument();
+    expect(screen.queryByTestId("mia-ec-authorise-live")).toBeNull();
+    fireEvent.click(screen.getByTestId("mia-ec-revoke-live"));
+    fireEvent.click(screen.getByTestId("mia-ec-revoke-dialog-confirm"));
+    await waitFor(() => expect(miaApi.revokeCampaignLive).toHaveBeenCalledWith("k1"));
+  });
+});
+
+describe("MiaConsultationsPage", () => {
+  const rows = [
+    { id: "q1", thread_id: "t1", lead_id: null, status: "SLOTS_PROPOSED", proposed_slots: [], confirmed_start_at: null },
+    { id: "q2", thread_id: "t2", lead_id: null, status: "CONFIRMED", proposed_slots: [], confirmed_start_at: "2026-12-20T08:00:00+00:00", appointment_id: "a1" },
+  ];
+  const setStart = (testId: string) => fireEvent.change(screen.getByTestId(testId), { target: { value: "2026-12-22T10:00" } });
+
+  it("confirm stays disabled until both tick-boxes are ticked, then sends the flags and meeting format", async () => {
+    vi.mocked(miaApi.listConsultations).mockResolvedValue({ data: rows });
+    vi.mocked(miaApi.confirmConsultation).mockResolvedValue({ id: "q1", status: "CONFIRMED", appointment_id: "a9", confirmed_start_at: "2026-12-22T08:00:00+00:00" });
+    at("/", <MiaConsultationsPage />, "/");
+    await waitFor(() => expect(screen.getAllByTestId("mia-consult-row")).toHaveLength(2));
+    fireEvent.click(screen.getByTestId("mia-consult-confirm"));
+    const btn = screen.getByTestId("mia-consult-confirm-dialog-confirm");
+    setStart("mia-consult-start");
+    expect(btn).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("The customer has agreed to this time"));
+    expect(btn).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("I checked my own calendar"));
+    expect(btn).not.toBeDisabled();
+    fireEvent.change(screen.getByTestId("mia-consult-format"), { target: { value: "PHONE" } });
+    fireEvent.click(btn);
+    await waitFor(() => expect(miaApi.confirmConsultation).toHaveBeenCalledTimes(1));
+    const [id, iso, note, opts] = vi.mocked(miaApi.confirmConsultation).mock.calls[0];
+    expect(id).toBe("q1"); expect(iso).toMatch(/^2026-12-22T/); expect(note).toBeUndefined();
+    expect(opts).toEqual({ customerConfirmed: true, ownCalendarChecked: true, meetingFormat: "PHONE" });
+    // un-ticking one disables again
+  });
+
+  it("un-ticking a box disables confirm again", async () => {
+    vi.mocked(miaApi.listConsultations).mockResolvedValue({ data: rows });
+    at("/", <MiaConsultationsPage />, "/");
+    await waitFor(() => screen.getByTestId("mia-consult-confirm"));
+    fireEvent.click(screen.getByTestId("mia-consult-confirm"));
+    fireEvent.click(screen.getByLabelText("The customer has agreed to this time"));
+    fireEvent.click(screen.getByLabelText("I checked my own calendar"));
+    expect(screen.getByTestId("mia-consult-confirm-dialog-confirm")).not.toBeDisabled();
+    fireEvent.click(screen.getByLabelText("I checked my own calendar"));
+    expect(screen.getByTestId("mia-consult-confirm-dialog-confirm")).toBeDisabled();
+  });
+
+  it("a backend refusal is shown in a toast and the dialog stays open", async () => {
+    vi.mocked(miaApi.listConsultations).mockResolvedValue({ data: rows });
+    vi.mocked(miaApi.confirmConsultation).mockRejectedValue(new Error("CUSTOMER_CONFIRMATION_REQUIRED: the customer must agree"));
+    at("/", <MiaConsultationsPage />, "/");
+    await waitFor(() => screen.getByTestId("mia-consult-confirm"));
+    fireEvent.click(screen.getByTestId("mia-consult-confirm"));
+    setStart("mia-consult-start");
+    fireEvent.click(screen.getByLabelText("The customer has agreed to this time"));
+    fireEvent.click(screen.getByLabelText("I checked my own calendar"));
+    fireEvent.click(screen.getByTestId("mia-consult-confirm-dialog-confirm"));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("CUSTOMER_CONFIRMATION_REQUIRED")));
+    expect(screen.getByTestId("mia-consult-confirm-dialog-error")).toHaveTextContent("CUSTOMER_CONFIRMATION_REQUIRED");
+  });
+
+  it("reschedule is offered only for CONFIRMED rows, needs the customer-agreed box, and sends the payload", async () => {
+    vi.mocked(miaApi.listConsultations).mockResolvedValue({ data: rows });
+    vi.mocked(miaApi.rescheduleConsultation).mockResolvedValue({ id: "q2", status: "CONFIRMED", confirmed_start_at: "2026-12-22T08:00:00+00:00" });
+    at("/", <MiaConsultationsPage />, "/");
+    await waitFor(() => expect(screen.getAllByTestId("mia-consult-row")).toHaveLength(2));
+    expect(screen.getAllByTestId("mia-consult-reschedule")).toHaveLength(1);
+    fireEvent.click(screen.getByTestId("mia-consult-reschedule"));
+    setStart("mia-consult-move-start");
+    const btn = screen.getByTestId("mia-consult-reschedule-dialog-confirm");
+    expect(btn).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("The customer has agreed to this time"));
+    fireEvent.click(btn);
+    await waitFor(() => expect(miaApi.rescheduleConsultation).toHaveBeenCalledTimes(1));
+    const [id, iso, agreed] = vi.mocked(miaApi.rescheduleConsultation).mock.calls[0];
+    expect(id).toBe("q2"); expect(iso).toMatch(/^2026-12-22T/); expect(agreed).toBe(true);
+  });
+
+  it("cancel sends the optional reason", async () => {
+    vi.mocked(miaApi.listConsultations).mockResolvedValue({ data: rows });
+    vi.mocked(miaApi.cancelConsultation).mockResolvedValue({ id: "q2", status: "CANCELLED" });
+    at("/", <MiaConsultationsPage />, "/");
+    await waitFor(() => expect(screen.getAllByTestId("mia-consult-cancel")).toHaveLength(2));
+    fireEvent.click(screen.getAllByTestId("mia-consult-cancel")[1]);
+    fireEvent.change(screen.getByTestId("mia-consult-cancel-dialog-reason"), { target: { value: "customer unwell" } });
+    fireEvent.click(screen.getByTestId("mia-consult-cancel-dialog-confirm"));
+    await waitFor(() => expect(miaApi.cancelConsultation).toHaveBeenCalledWith("q2", "customer unwell"));
   });
 });

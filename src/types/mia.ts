@@ -75,6 +75,7 @@ export interface ResearchRun {
 }
 export interface ResearchRunsResponse {
   data: ResearchRun[];
+  discovery?: boolean;
   budget: { monthly_requests: number; used_this_month: number; per_run: number };
   live: boolean;
 }
@@ -90,6 +91,7 @@ export interface EmailCampaign {
   subject: string | null; intro: string | null; audience: Record<string, unknown> | null;
   max_follow_ups: number; follow_up_days: number; daily_send_cap: number; paused_reason: string | null; created_at: string | null;
   report?: EmailCampaignReport;
+  live_authorised_by_admin_user_id?: string | null; live_authorised_at?: string | null; live_copy_sha256?: string | null;
 }
 export interface EmailCampaignCreateBody {
   name: string; sector: string; subject?: string | null; intro?: string | null; audience: Record<string, unknown>;
@@ -123,7 +125,11 @@ export interface MailOutbox {
 export interface MailThreadDetail { thread: MailThread; messages: MailMessage[]; outbox: MailOutbox[] }
 export interface Consultation {
   id: string; thread_id: string; lead_id: string | null; status: string; proposed_slots: unknown[]; confirmed_start_at: string | null;
+  appointment_id?: string | null;
 }
+export type MeetingFormat = "VIDEO" | "PHONE" | "IN_PERSON";
+export interface ConsultationActionResult { id: string; status: string; appointment_id?: string | null; confirmed_start_at?: string | null }
+export interface ConsultationConfirmOptions { customerConfirmed: boolean; ownCalendarChecked: boolean; meetingFormat: MeetingFormat }
 export interface SimulateInboundBody { from_address: string; from_name: string; subject: string; body: string; in_reply_to?: string }
 export interface RunCycleResult { live: boolean; [k: string]: unknown }
 

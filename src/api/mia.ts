@@ -1,7 +1,7 @@
 import { apiClient } from "./client";
 import { SALES_BASE } from "./salesAssistant";
 import type {
-  AiUsageResponse, AudienceRow, CampaignAddResult, CampaignPreview, CampaignRunOutcome, Consultation, EmailCampaign,
+  AiUsageResponse, AudienceRow, ConsultationActionResult, ConsultationConfirmOptions, CampaignAddResult, CampaignPreview, CampaignRunOutcome, Consultation, EmailCampaign,
   EmailCampaignCreateBody, EmailCampaignDetail, MailOutbox, MailStatus, MailThread, MailThreadDetail, MiaAuditEvent,
   MiaControls, MiaControlsPatch, MiaCosts, MiaFailures, Performance, PerformancePeriod, Portfolio, ResearchAddResult,
   ResearchCompany, ResearchCompanyList, ResearchCompanyParams, ResearchRunResult, ResearchRunsResponse,
@@ -52,6 +52,10 @@ export const miaApi = {
     apiClient.post<CampaignAddResult>(`${MIA_BASE}/campaigns/${id}/leads`, { lead_ids: leadIds }),
   previewCampaign: (id: string, leadId?: string) =>
     apiClient.get<CampaignPreview>(`${MIA_BASE}/campaigns/${id}/preview${qs({ lead_id: leadId })}`),
+  // Live sending needs the owner's explicit authorisation of this campaign's exact copy; the backend refuses unless
+  // MIA_CAMPAIGNS_LIVE and MIA_EMAIL_LIVE are on, and every e-mail still passes a final pre-send check.
+  authoriseCampaignLive: (id: string) => apiClient.post<EmailCampaign>(`${MIA_BASE}/campaigns/${id}/authorise-live`, {}),
+  revokeCampaignLive: (id: string) => apiClient.post<EmailCampaign>(`${MIA_BASE}/campaigns/${id}/revoke-live`, {}),
   runEmailCampaign: (id: string) => apiClient.post<CampaignRunOutcome>(`${MIA_BASE}/campaigns/${id}/run`, {}),
   campaignAction: (id: string, action: "start" | "pause" | "resume" | "cancel", reason?: string) =>
     apiClient.post<EmailCampaign>(`${SALES_BASE}/campaigns/${id}/${action}`, reason ? { reason } : {}),
@@ -78,12 +82,21 @@ export const miaApi = {
   setThreadStatus: (id: string, status: "OPEN" | "ESCALATED" | "CLOSED", reason?: string) =>
     apiClient.post<MailThread>(`${MAIL_BASE}/threads/${id}/status`, { status, ...(reason ? { reason } : {}) }),
   listConsultations: () => apiClient.get<{ data: Consultation[] }>(`${MAIL_BASE}/consultations`),
-  confirmConsultation: (id: string, startAtIso: string, note?: string) =>
-    apiClient.post<{ id: string; status: string }>(`${MAIL_BASE}/consultations/${id}/confirm`, {
+  // confirm/reschedule need start_at; both need the customer's agreement. Confirm also needs the own-calendar check
+  // while no calendar is connected (the backend enforces all of this and returns CUSTOMER_CONFIRMATION_REQUIRED etc.).
+  confirmConsultation: (id: string, startAtIso: string, note?: string, opts?: ConsultationConfirmOptions) =>
+    apiClient.post<ConsultationActionResult>(`${MAIL_BASE}/consultations/${id}/confirm`, {
       start_at: startAtIso, ...(note ? { note } : {}),
+      ...(opts ? { customer_confirmed: opts.customerConfirmed, own_calendar_checked: opts.ownCalendarChecked, meeting_format: opts.meetingFormat } : {}),
     }),
-  declineConsultation: (id: string) => apiClient.post<{ id: string; status: string }>(`${MAIL_BASE}/consultations/${id}/decline`),
-  cancelConsultation: (id: string) => apiClient.post<{ id: string; status: string }>(`${MAIL_BASE}/consultations/${id}/cancel`),
+  rescheduleConsultation: (id: string, startAtIso: string, customerConfirmed: boolean) =>
+    apiClient.post<ConsultationActionResult>(`${MAIL_BASE}/consultations/${id}/reschedule`, {
+      start_at: startAtIso, customer_confirmed: customerConfirmed,
+    }),
+  declineConsultation: (id: string) => apiClient.post<ConsultationActionResult>(`${MAIL_BASE}/consultations/${id}/decline`),
+  cancelConsultation: (id: string, reason?: string) =>
+    reason ? apiClient.post<ConsultationActionResult>(`${MAIL_BASE}/consultations/${id}/cancel`, { reason })
+      : apiClient.post<ConsultationActionResult>(`${MAIL_BASE}/consultations/${id}/cancel`),
   simulateInbound: (body: SimulateInboundBody) =>
     apiClient.post<{ queued_uid: string; simulated: boolean }>(`${MAIL_BASE}/simulate-inbound`, body),
   runCycle: () => apiClient.post<RunCycleResult>(`${MAIL_BASE}/run-cycle`, {}),

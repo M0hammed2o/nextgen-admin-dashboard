@@ -222,6 +222,7 @@ export default function MiaResearchPage() {
           <div className="space-y-3 text-sm">
             <p data-testid="mia-runs-budget">
               <Pill tone={runs.data.live ? "warn" : "info"}>{runs.data.live ? "Live research" : "Simulated research"}</Pill>{" "}
+              <span data-testid="mia-runs-discovery" className="text-xs font-medium">Discovery: {runs.data.discovery ? "on" : "off"}</span>{" "}
               {runs.data.budget.used_this_month} of {runs.data.budget.monthly_requests} requests used this month ({runs.data.budget.per_run} per run).
             </p>
             {runs.data.data.length === 0 ? <EmptyBlock title="No research runs yet" /> : (
