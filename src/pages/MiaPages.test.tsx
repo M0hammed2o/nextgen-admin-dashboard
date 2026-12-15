@@ -334,10 +334,12 @@ describe("MiaConsultationsPage", () => {
     const btn = screen.getByTestId("mia-consult-reschedule-dialog-confirm");
     expect(btn).toBeDisabled();
     fireEvent.click(screen.getByLabelText("The customer has agreed to this time"));
+    expect(btn).toBeDisabled();                                      // own-calendar check also required
+    fireEvent.click(screen.getByTestId("mia-consult-move-calendar-ok"));
     fireEvent.click(btn);
     await waitFor(() => expect(miaApi.rescheduleConsultation).toHaveBeenCalledTimes(1));
-    const [id, iso, agreed] = vi.mocked(miaApi.rescheduleConsultation).mock.calls[0];
-    expect(id).toBe("q2"); expect(iso).toMatch(/^2026-12-22T/); expect(agreed).toBe(true);
+    const [id, iso, agreed, calendarChecked] = vi.mocked(miaApi.rescheduleConsultation).mock.calls[0];
+    expect(id).toBe("q2"); expect(iso).toMatch(/^2026-12-22T/); expect(agreed).toBe(true); expect(calendarChecked).toBe(true);
   });
 
   it("cancel sends the optional reason", async () => {

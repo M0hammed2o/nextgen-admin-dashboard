@@ -75,8 +75,8 @@ describe("miaApi paths and payloads", () => {
     expect(apiClient.post).toHaveBeenLastCalledWith(`${MAIL_BASE}/consultations/x1/confirm`, {
       start_at: "2026-12-20T10:00:00+02:00", customer_confirmed: true, own_calendar_checked: true, meeting_format: "IN_PERSON",
     });
-    await miaApi.rescheduleConsultation("x1", "2026-12-21T09:00:00+02:00", true);
-    expect(apiClient.post).toHaveBeenLastCalledWith(`${MAIL_BASE}/consultations/x1/reschedule`, { start_at: "2026-12-21T09:00:00+02:00", customer_confirmed: true });
+    await miaApi.rescheduleConsultation("x1", "2026-12-21T09:00:00+02:00", true, true);
+    expect(apiClient.post).toHaveBeenLastCalledWith(`${MAIL_BASE}/consultations/x1/reschedule`, { start_at: "2026-12-21T09:00:00+02:00", customer_confirmed: true, own_calendar_checked: true });
     await miaApi.cancelConsultation("x1", "customer unwell");
     expect(apiClient.post).toHaveBeenLastCalledWith(`${MAIL_BASE}/consultations/x1/cancel`, { reason: "customer unwell" });
     await miaApi.cancelConsultation("x1");

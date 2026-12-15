@@ -46,7 +46,7 @@ export default function MiaConsultationsPage() {
                 <tr key={c.id} className="border-t align-top" data-testid="mia-consult-row">
                   <td className="p-3 space-y-2"><div><StatusPill value={c.status} /></div><div className="flex flex-wrap gap-2">
                     {open && <Button size="sm" data-testid="mia-consult-confirm" onClick={() => { setStart(""); setNote(""); setFormat("VIDEO"); setCustomerOk(false); setCalendarOk(false); setConfirmFor(c); }}>Confirm</Button>}
-                    {c.status === "CONFIRMED" && <Button size="sm" variant="outline" data-testid="mia-consult-reschedule" onClick={() => { setStart(""); setCustomerOk(false); setMoveFor(c); }}>Reschedule</Button>}
+                    {c.status === "CONFIRMED" && <Button size="sm" variant="outline" data-testid="mia-consult-reschedule" onClick={() => { setStart(""); setCustomerOk(false); setCalendarOk(false); setMoveFor(c); }}>Reschedule</Button>}
                     {open && <Button size="sm" variant="outline" data-testid="mia-consult-decline" onClick={() => setDeclineFor(c)}>Decline</Button>}
                     {(open || c.status === "CONFIRMED") && <Button size="sm" variant="outline" data-testid="mia-consult-cancel" onClick={() => setCancelFor(c)}>Cancel</Button>}
                   </div></td>
@@ -78,17 +78,18 @@ export default function MiaConsultationsPage() {
       </ActionDialog>
       <ActionDialog
         open={moveFor !== null} onOpenChange={(o) => { if (!o) setMoveFor(null); }} testId="mia-consult-reschedule-dialog" title="Reschedule the consultation" confirmLabel="Reschedule"
-        confirmDisabled={!customerOk}
+        confirmDisabled={!customerOk || !calendarOk}
         description="Moves the confirmed meeting to a new time. Only do this once the customer has agreed to the new time."
         onConfirm={() => withErrorToast(async () => {
           const iso = sastInputToIso(start);
           if (!iso || !moveFor) throw new Error("Choose the new start time");
-          const r = await miaApi.rescheduleConsultation(moveFor.id, iso, customerOk);
+          const r = await miaApi.rescheduleConsultation(moveFor.id, iso, customerOk, calendarOk);
           toast.success(r.confirmed_start_at ? `Consultation moved to ${formatSast(r.confirmed_start_at)}` : "Consultation rescheduled"); reload();
         })}
       >
         <Field label="New start (SA time) *"><Input type="datetime-local" data-testid="mia-consult-move-start" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" data-testid="mia-consult-move-customer-ok" checked={customerOk} onChange={(e) => setCustomerOk(e.target.checked)} /><span>The customer has agreed to this time</span></label>
+        <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" data-testid="mia-consult-move-calendar-ok" checked={calendarOk} onChange={(e) => setCalendarOk(e.target.checked)} /><span>I checked my own calendar</span></label>
       </ActionDialog>
       <ActionDialog
         open={declineFor !== null} onOpenChange={(o) => { if (!o) setDeclineFor(null); }} testId="mia-consult-decline-dialog" title="Decline this request?" confirmLabel="Decline" destructive

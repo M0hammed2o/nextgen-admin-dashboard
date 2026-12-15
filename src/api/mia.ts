@@ -89,9 +89,9 @@ export const miaApi = {
       start_at: startAtIso, ...(note ? { note } : {}),
       ...(opts ? { customer_confirmed: opts.customerConfirmed, own_calendar_checked: opts.ownCalendarChecked, meeting_format: opts.meetingFormat } : {}),
     }),
-  rescheduleConsultation: (id: string, startAtIso: string, customerConfirmed: boolean) =>
+  rescheduleConsultation: (id: string, startAtIso: string, customerConfirmed: boolean, ownCalendarChecked = false) =>
     apiClient.post<ConsultationActionResult>(`${MAIL_BASE}/consultations/${id}/reschedule`, {
-      start_at: startAtIso, customer_confirmed: customerConfirmed,
+      start_at: startAtIso, customer_confirmed: customerConfirmed, own_calendar_checked: ownCalendarChecked,
     }),
   declineConsultation: (id: string) => apiClient.post<ConsultationActionResult>(`${MAIL_BASE}/consultations/${id}/decline`),
   cancelConsultation: (id: string, reason?: string) =>
