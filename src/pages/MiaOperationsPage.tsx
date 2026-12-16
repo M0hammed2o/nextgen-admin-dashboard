@@ -1,8 +1,43 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import { miaApi } from "@/api/mia";
 import { EmptyBlock, ErrorBlock, LoadingBlock, NativeSelect, Pill, SalesAssistantShell, SectionCard, StatusPill, useLoad } from "@/components/salesAssistant/shared";
 import { Stat } from "@/components/mia/parts";
-import { formatSast, formatTotalCents, humanise } from "@/lib/salesAssistant";
+import { Button } from "@/components/ui/button";
+import { ActionDialog } from "@/components/salesAssistant/ActionDialog";
+import { isDeliveryUncertain } from "@/lib/mia";
+import { errorMessage, formatSast, formatTotalCents, humanise } from "@/lib/salesAssistant";
+import type { MiaFailures } from "@/types/mia";
+
+function FailedEmailItem({ f, onRequeued }: { f: MiaFailures["email"][number]; onRequeued: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const uncertain = isDeliveryUncertain(f.last_error);
+  return (
+    <li className="rounded border p-2" data-testid="mia-fail-email-item">
+      <StatusPill value={f.status} /> {humanise(f.kind)}, attempts {f.attempts}, {formatSast(f.updated_at)}
+      {f.last_error && <div className="text-destructive text-xs">{f.last_error}</div>}
+      {f.bounce_detail && <div className="text-xs">Bounce: {f.bounce_detail}</div>}
+      {f.status === "FAILED" && <Button size="sm" variant="outline" className="mt-1" data-testid="mia-requeue-open" onClick={() => { setChecked(false); setOpen(true); }}>Re-queue</Button>}
+      <ActionDialog
+        open={open} onOpenChange={setOpen} testId="mia-requeue-dialog" title="Re-queue this e-mail?" confirmLabel="Re-queue"
+        description="Sends it again. Suppression, pause and campaign checks run again at send time."
+        confirmDisabled={uncertain && !checked}
+        onConfirm={async () => {
+          try {
+            await miaApi.requeueOutbox(f.id, checked);
+            toast.success("E-mail re-queued");
+            onRequeued();
+          } catch (e) { toast.error(errorMessage(e, "Could not re-queue the e-mail")); throw e; }
+        }}
+      >
+        {uncertain && (
+          <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" data-testid="mia-requeue-sent-checked" checked={checked} onChange={(e) => setChecked(e.target.checked)} /><span>I checked Mia's Sent folder and this e-mail is not there</span></label>
+        )}
+      </ActionDialog>
+    </li>
+  );
+}
 
 function CostsCard() {
   const costs = useLoad(() => miaApi.getCosts(), []);
@@ -58,7 +93,7 @@ function FailuresCard() {
       {data && total > 0 && (
         <div className="space-y-4 text-sm">
           {data.email.length > 0 && (<div><div className="font-medium mb-1">E-mail ({data.email.length})</div>
-            <ul className="space-y-1" data-testid="mia-fail-email">{data.email.map((f) => <li key={f.id} className="rounded border p-2"><StatusPill value={f.status} /> {humanise(f.kind)}, attempts {f.attempts}, {formatSast(f.updated_at)}{f.last_error && <div className="text-destructive text-xs">{f.last_error}</div>}{f.bounce_detail && <div className="text-xs">Bounce: {f.bounce_detail}</div>}</li>)}</ul></div>)}
+            <ul className="space-y-1" data-testid="mia-fail-email">{data.email.map((f) => <FailedEmailItem key={f.id} f={f} onRequeued={reload} />)}</ul></div>)}
           {data.research.length > 0 && (<div><div className="font-medium mb-1">Research runs ({data.research.length})</div>
             <ul className="space-y-1" data-testid="mia-fail-research">{data.research.map((f) => <li key={f.id} className="rounded border p-2"><StatusPill value={f.status} /> {f.errors} error(s), {formatSast(f.started_at)}{f.note && <div className="text-xs">{f.note}</div>}</li>)}</ul></div>)}
           {data.ai.length > 0 && (<div><div className="font-medium mb-1">AI calls ({data.ai.length})</div>

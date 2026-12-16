@@ -81,6 +81,9 @@ export const miaApi = {
   cancelDraft: (id: string) => apiClient.post<MailOutbox>(`${MAIL_BASE}/outbox/${id}/cancel`, {}),
   setThreadStatus: (id: string, status: "OPEN" | "ESCALATED" | "CLOSED", reason?: string) =>
     apiClient.post<MailThread>(`${MAIL_BASE}/threads/${id}/status`, { status, ...(reason ? { reason } : {}) }),
+  confirmUnsubscribe: (id: string) => apiClient.post<MailThread>(`${MAIL_BASE}/threads/${id}/confirm-unsubscribe`, {}),
+  requeueOutbox: (id: string, checkedSentFolder: boolean) =>
+    apiClient.post<MailOutbox>(`${MAIL_BASE}/outbox/${id}/requeue`, { checked_sent_folder: checkedSentFolder }),
   listConsultations: () => apiClient.get<{ data: Consultation[] }>(`${MAIL_BASE}/consultations`),
   // confirm/reschedule need start_at; both need the customer's agreement. Confirm also needs the own-calendar check
   // while no calendar is connected (the backend enforces all of this and returns CUSTOMER_CONFIRMATION_REQUIRED etc.).

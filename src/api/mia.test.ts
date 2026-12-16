@@ -70,6 +70,15 @@ describe("miaApi paths and payloads", () => {
     expect(apiClient.post).toHaveBeenLastCalledWith(`${MAIL_BASE}/consultations/x1/decline`);
   });
 
+  it("confirm-unsubscribe and requeue hit the right endpoints", async () => {
+    await miaApi.confirmUnsubscribe("t9");
+    expect(apiClient.post).toHaveBeenLastCalledWith(`${MAIL_BASE}/threads/t9/confirm-unsubscribe`, {});
+    await miaApi.requeueOutbox("o9", true);
+    expect(apiClient.post).toHaveBeenLastCalledWith(`${MAIL_BASE}/outbox/o9/requeue`, { checked_sent_folder: true });
+    await miaApi.requeueOutbox("o9", false);
+    expect(apiClient.post).toHaveBeenLastCalledWith(`${MAIL_BASE}/outbox/o9/requeue`, { checked_sent_folder: false });
+  });
+
   it("consultations: confirm/reschedule/cancel send the new flags, format and reason", async () => {
     await miaApi.confirmConsultation("x1", "2026-12-20T10:00:00+02:00", undefined, { customerConfirmed: true, ownCalendarChecked: true, meetingFormat: "IN_PERSON" });
     expect(apiClient.post).toHaveBeenLastCalledWith(`${MAIL_BASE}/consultations/x1/confirm`, {

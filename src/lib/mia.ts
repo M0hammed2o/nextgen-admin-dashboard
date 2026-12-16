@@ -128,3 +128,13 @@ export function eligibilityLabel(code: string | null | undefined): string {
   };
   return m[code] ?? humanise(code);
 }
+
+/** Mia escalates an unsubscribe e-mail it cannot verify; a person must confirm it (backend engine.py). */
+export function isUnverifiedUnsubscribe(status: string, reason: string | null | undefined): boolean {
+  return status === "ESCALATED" && !!reason && reason.startsWith("Unverified unsubscribe request");
+}
+
+/** A FAILED send whose delivery is unknown: the e-mail may already be in the Sent folder. */
+export function isDeliveryUncertain(lastError: string | null | undefined): boolean {
+  return !!lastError && lastError.startsWith("delivery uncertain");
+}

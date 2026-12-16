@@ -7,14 +7,15 @@ import { ActionDialog } from "@/components/salesAssistant/ActionDialog";
 import { ErrorBlock, KeyValue, LoadingBlock, Pill, SalesAssistantShell, SectionCard, StatusPill, useLoad } from "@/components/salesAssistant/shared";
 import { OutboxItem } from "@/components/mia/DraftReview";
 import { UntrustedNotice } from "@/components/mia/parts";
-import { categoryLabel, hasInjection, isUntrusted, percent } from "@/lib/mia";
-import { formatSast } from "@/lib/salesAssistant";
+import { categoryLabel, hasInjection, isUnverifiedUnsubscribe, isUntrusted, percent } from "@/lib/mia";
+import { errorMessage, formatSast } from "@/lib/salesAssistant";
 import type { MailOutbox } from "@/types/mia";
 
 export default function MiaThreadPage() {
   const { id = "" } = useParams();
   const { data, loading, error, reload, setData } = useLoad(() => miaApi.getThread(id), [id]);
   const [target, setTarget] = useState<"ESCALATED" | "CLOSED" | "OPEN" | null>(null);
+  const [unsubOpen, setUnsubOpen] = useState(false);
 
   const onOutboxChanged = (o: MailOutbox) => {
     if (data) setData({ ...data, outbox: data.outbox.map((x) => (x.id === o.id ? o : x)) });
@@ -31,6 +32,7 @@ export default function MiaThreadPage() {
             testId="mia-thread-card"
             actions={data.thread.status !== "SUPPRESSED" && (
               <div className="flex gap-2">
+                {isUnverifiedUnsubscribe(data.thread.status, data.thread.escalation_reason) && <Button size="sm" variant="destructive" data-testid="mia-confirm-unsubscribe" onClick={() => setUnsubOpen(true)}>Confirm unsubscribe</Button>}
                 {data.thread.status !== "ESCALATED" && <Button size="sm" variant="outline" data-testid="mia-thread-escalate" onClick={() => setTarget("ESCALATED")}>Escalate to a person</Button>}
                 {data.thread.status !== "CLOSED" && <Button size="sm" variant="outline" data-testid="mia-thread-close" onClick={() => setTarget("CLOSED")}>Close</Button>}
                 {data.thread.status !== "OPEN" && <Button size="sm" variant="outline" data-testid="mia-thread-reopen" onClick={() => setTarget("OPEN")}>Reopen</Button>}
@@ -76,6 +78,19 @@ export default function MiaThreadPage() {
               {data.outbox.map((o) => <OutboxItem key={o.id} item={o} onChanged={onOutboxChanged} />)}
             </div>
           </SectionCard>
+
+          <ActionDialog
+            open={unsubOpen} onOpenChange={setUnsubOpen} testId="mia-unsubscribe-dialog" destructive
+            title="Confirm unsubscribe?" confirmLabel="Confirm unsubscribe"
+            description="Adds this address to the do-not-contact list for all NextGen outreach."
+            onConfirm={async () => {
+              try {
+                const t = await miaApi.confirmUnsubscribe(id);
+                setData({ ...data, thread: { ...data.thread, ...t, subject: data.thread.subject, counterpart: data.thread.counterpart } });
+                toast.success("Address added to the do-not-contact list");
+              } catch (e) { toast.error(errorMessage(e, "Could not confirm the unsubscribe")); throw e; }
+            }}
+          />
 
           <ActionDialog
             open={target !== null} onOpenChange={(o) => { if (!o) setTarget(null); }} testId="mia-thread-status-dialog"

@@ -7,6 +7,7 @@ import MiaResearchPage from "./MiaResearchPage";
 import MiaEmailCampaignDetailPage from "./MiaEmailCampaignDetailPage";
 import MiaOverviewPage from "./MiaOverviewPage";
 import MiaConsultationsPage from "./MiaConsultationsPage";
+import MiaOperationsPage from "./MiaOperationsPage";
 import { miaApi } from "@/api/mia";
 import { salesAssistantApi } from "@/api/salesAssistant";
 import { toast } from "sonner";
@@ -20,7 +21,8 @@ vi.mock("@/api/mia", () => ({
     promoteCompany: vi.fn(), rejectCompany: vi.fn(), getEmailCampaign: vi.fn(), getAudience: vi.fn(), previewCampaign: vi.fn(),
     addCampaignLeads: vi.fn(), campaignAction: vi.fn(), runEmailCampaign: vi.fn(), getPerformance: vi.fn(), getMailStatus: vi.fn(),
     getDailySummary: vi.fn(), listConsultations: vi.fn(), confirmConsultation: vi.fn(), rescheduleConsultation: vi.fn(),
-    declineConsultation: vi.fn(), cancelConsultation: vi.fn(), authoriseCampaignLive: vi.fn(), revokeCampaignLive: vi.fn(),
+    declineConsultation: vi.fn(), cancelConsultation: vi.fn(), authoriseCampaignLive: vi.fn(), revokeCampaignLive: vi.fn(), confirmUnsubscribe: vi.fn(), requeueOutbox: vi.fn(),
+    getCosts: vi.fn(), getAiUsage: vi.fn(), getFailures: vi.fn(), getAudit: vi.fn(),
   },
 }));
 vi.mock("@/api/salesAssistant", () => ({ salesAssistantApi: { getSettings: vi.fn(), setEmergencyStop: vi.fn() } }));
@@ -351,5 +353,97 @@ describe("MiaConsultationsPage", () => {
     fireEvent.change(screen.getByTestId("mia-consult-cancel-dialog-reason"), { target: { value: "customer unwell" } });
     fireEvent.click(screen.getByTestId("mia-consult-cancel-dialog-confirm"));
     await waitFor(() => expect(miaApi.cancelConsultation).toHaveBeenCalledWith("q2", "customer unwell"));
+  });
+});
+
+describe("MiaThreadPage confirm unsubscribe", () => {
+  const UNSUB: MailThreadDetail = { ...THREAD, thread: { ...THREAD.thread, status: "ESCALATED", escalation_reason: "Unverified unsubscribe request: confirm it to add the address to do-not-contact" } };
+
+  it("is not offered on an ordinary thread", async () => {
+    vi.mocked(miaApi.getThread).mockResolvedValue(THREAD);
+    at("/t/t1", <MiaThreadPage />, "/t/:id");
+    await waitFor(() => screen.getByTestId("mia-thread-card"));
+    expect(screen.queryByTestId("mia-confirm-unsubscribe")).toBeNull();
+  });
+
+  it("asks for confirmation, then suppresses and shows the thread as closed to Mia", async () => {
+    vi.mocked(miaApi.getThread).mockResolvedValue(UNSUB);
+    vi.mocked(miaApi.confirmUnsubscribe).mockResolvedValue({ ...UNSUB.thread, status: "SUPPRESSED" });
+    at("/t/t1", <MiaThreadPage />, "/t/:id");
+    await waitFor(() => screen.getByTestId("mia-confirm-unsubscribe"));
+    fireEvent.click(screen.getByTestId("mia-confirm-unsubscribe"));
+    expect(screen.getByTestId("mia-unsubscribe-dialog")).toHaveTextContent("Adds this address to the do-not-contact list for all NextGen outreach.");
+    expect(miaApi.confirmUnsubscribe).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("mia-unsubscribe-dialog-confirm"));
+    await waitFor(() => expect(miaApi.confirmUnsubscribe).toHaveBeenCalledWith("t1"));
+    await waitFor(() => expect(screen.queryByTestId("mia-confirm-unsubscribe")).toBeNull());
+    expect(screen.getByText(/This person unsubscribed/)).toBeInTheDocument();
+  });
+
+  it("shows a backend error in a toast and keeps the button", async () => {
+    vi.mocked(miaApi.getThread).mockResolvedValue(UNSUB);
+    vi.mocked(miaApi.confirmUnsubscribe).mockRejectedValue(new Error("This conversation has no sender address"));
+    at("/t/t1", <MiaThreadPage />, "/t/:id");
+    await waitFor(() => screen.getByTestId("mia-confirm-unsubscribe"));
+    fireEvent.click(screen.getByTestId("mia-confirm-unsubscribe"));
+    fireEvent.click(screen.getByTestId("mia-unsubscribe-dialog-confirm"));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("This conversation has no sender address"));
+    expect(screen.getByTestId("mia-confirm-unsubscribe")).toBeInTheDocument();
+  });
+});
+
+describe("MiaOperationsPage requeue", () => {
+  const failures = (last_error: string | null, status = "FAILED") => ({
+    email: [{ id: "o7", kind: "REPLY", status, attempts: 3, last_error, bounce_detail: null, updated_at: "2026-12-15T08:00:00+00:00" }],
+    research: [], ai: [],
+  });
+  function mountOps() {
+    vi.mocked(miaApi.getCosts).mockResolvedValue(new Promise(() => {}) as never);
+    vi.mocked(miaApi.getAiUsage).mockResolvedValue(new Promise(() => {}) as never);
+    vi.mocked(miaApi.getAudit).mockResolvedValue({ data: [] });
+    return render(<MemoryRouter><MiaOperationsPage /></MemoryRouter>);
+  }
+
+  it("offers re-queue only on FAILED items", async () => {
+    vi.mocked(miaApi.getFailures).mockResolvedValue(failures("boom", "BOUNCED"));
+    mountOps();
+    await waitFor(() => screen.getByTestId("mia-fail-email-item"));
+    expect(screen.queryByTestId("mia-requeue-open")).toBeNull();
+  });
+
+  it("re-queues an ordinary failure without a tick", async () => {
+    vi.mocked(miaApi.getFailures).mockResolvedValue(failures("SMTP timeout"));
+    vi.mocked(miaApi.requeueOutbox).mockResolvedValue({ ...THREAD.outbox[0], id: "o7", status: "APPROVED" });
+    mountOps();
+    await waitFor(() => screen.getByTestId("mia-requeue-open"));
+    fireEvent.click(screen.getByTestId("mia-requeue-open"));
+    expect(screen.queryByTestId("mia-requeue-sent-checked")).toBeNull();
+    fireEvent.click(screen.getByTestId("mia-requeue-dialog-confirm"));
+    await waitFor(() => expect(miaApi.requeueOutbox).toHaveBeenCalledWith("o7", false));
+    await waitFor(() => expect(miaApi.getFailures).toHaveBeenCalledTimes(2));
+  });
+
+  it("requires the Sent-folder tick when delivery is uncertain", async () => {
+    vi.mocked(miaApi.getFailures).mockResolvedValue(failures("delivery uncertain: the send was interrupted after reaching the mail server; check Sent before re-queueing"));
+    vi.mocked(miaApi.requeueOutbox).mockResolvedValue({ ...THREAD.outbox[0], id: "o7", status: "APPROVED" });
+    mountOps();
+    await waitFor(() => screen.getByTestId("mia-requeue-open"));
+    fireEvent.click(screen.getByTestId("mia-requeue-open"));
+    expect(screen.getByTestId("mia-requeue-dialog")).toHaveTextContent("I checked Mia's Sent folder and this e-mail is not there");
+    expect(screen.getByTestId("mia-requeue-dialog-confirm")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("mia-requeue-sent-checked"));
+    expect(screen.getByTestId("mia-requeue-dialog-confirm")).not.toBeDisabled();
+    fireEvent.click(screen.getByTestId("mia-requeue-dialog-confirm"));
+    await waitFor(() => expect(miaApi.requeueOutbox).toHaveBeenCalledWith("o7", true));
+  });
+
+  it("shows a backend error such as CHECK_SENT_FOLDER in a toast", async () => {
+    vi.mocked(miaApi.getFailures).mockResolvedValue(failures("SMTP timeout"));
+    vi.mocked(miaApi.requeueOutbox).mockRejectedValue(new Error("This e-mail may already have been delivered: check the Sent folder first"));
+    mountOps();
+    await waitFor(() => screen.getByTestId("mia-requeue-open"));
+    fireEvent.click(screen.getByTestId("mia-requeue-open"));
+    fireEvent.click(screen.getByTestId("mia-requeue-dialog-confirm"));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("check the Sent folder")));
   });
 });
